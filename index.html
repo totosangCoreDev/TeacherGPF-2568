@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    <title>โปรแกรมคำนวณเงินเดือนครู 2568 (ฉบับสมบูรณ์)</title>
+    <!-- Screen Debugger เพื่อช่วยดู Error -->
+    <script>
+        (function() {
+            var oldLog = console.log;
+            var oldError = console.error;
+            function showOnScreen(msg, color) {
+                var el = document.getElementById('debug-console');
+                if (!el) {
+                    el = document.createElement('div');
+                    el.id = 'debug-console';
+                    el.style = 'position:fixed;bottom:10px;left:10px;right:10px;background:rgba(0,0,0,0.8);color:white;padding:10px;font-size:10px;z-index:9999;max-height:200px;overflow-y:auto;pointer-events:none;border-radius:10px;';
+                    document.body.appendChild(el);
+                }
+                var line = document.createElement('div');
+                line.style.color = color || 'white';
+                line.innerText = new Date().toLocaleTimeString() + ': ' + msg;
+                el.appendChild(line);
+                el.scrollTop = el.scrollHeight;
+            }
+            console.log = function() { showOnScreen(Array.from(arguments).join(' '), '#4ade80'); oldLog.apply(console, arguments); };
+            console.error = function() { showOnScreen(Array.from(arguments).join(' '), '#f87171'); oldError.apply(console, arguments); };
+            window.onerror = function(msg, url, line) { console.error('Error: ' + msg + ' at ' + line); };
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        .card { background: white; border-radius: 1.5rem; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05); border: 1px solid rgba(226, 232, 240, 0.8); }
+        select, input[type="number"], input[type="date"], input[type="text"], input[type="tel"] { border: 1.5px solid #e2e8f0; border-radius: 0.75rem; padding: 0.7rem; transition: all 0.2s; font-size: 0.95rem; background: #fcfdfe; }
+        select:focus, input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1); }
+        .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; padding: 0.8rem; border-radius: 1rem; font-weight: 600; width: 100%; transition: all 0.3s; cursor: pointer; border: none; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); opacity: 0.9; }
+        .btn-primary:active { transform: translateY(0); }
+        
+        /* Login Screen */
+        #login-screen { position: fixed; inset: 0; background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 100%); z-index: 1000; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s; }
+        .glass-panel { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,0.1); }
+        
+        /* Modal */
+        .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(4px); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .modal-content { max-width: 450px; width: 90%; background: white; padding: 2.5rem; border-radius: 2rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2); transform: translateY(20px); transition: transform 0.3s ease; }
+        
+        /* Profile Header */
+        .profile-header { display: flex; align-items: center; gap: 0.75rem; background: white; padding: 0.4rem 0.8rem; border-radius: 2rem; border: 1px solid #e2e8f0; }
+        .profile-img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
+        
+        /* Status Indicator */
+        #save-status { position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 0.5rem 1rem; border-radius: 2rem; background: #1e293b; color: #fff; font-size: 0.75rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 50; display: flex; align-items: center; gap: 0.5rem; }
+        .dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+        /* Existing Styles Adaptation */
+        .table-container { overflow-x: auto; }
+        th { background-color: #f8fafc; color: #475569; font-weight: 600; text-align: left; padding: 0.75rem; border-bottom: 2px solid #e2e8f0; }
+        td { padding: 0.75rem; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+        .highlight { background-color: #eff6ff; font-weight: 600; }
+        .date-grid { display: grid; grid-template-columns: 1fr 2fr 1.5fr; gap: 0.5rem; }
+        .stat-label { color: #64748b; font-size: 0.8rem; margin-bottom: 0.1rem; }
+        .stat-value { font-weight: 700; color: #1e293b; }
+        .section-title { font-weight: 700; color: #1e3a8a; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem; margin-bottom: 1rem; }
+        
+        .slider-container { position: relative; width: 100%; height: 40px; display: flex; align-items: center; }
+        .slider-track-bg { position: absolute; width: 100%; height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden; display: flex; }
+        .mandatory-part { width: 10%; height: 100%; background: #1e293b; }
+        .optional-part { flex: 1; height: 100%; background: #3b82f6; opacity: 0.3; }
+        
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; position: relative; z-index: 10; cursor: pointer; }
+        input[type=range]:focus { outline: none; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 12px; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { border: 3px solid #ffffff; height: 26px; width: 26px; border-radius: 50%; background: #2563eb; cursor: pointer; -webkit-appearance: none; margin-top: -8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .gpf-badge { font-size: 0.7rem; background: #fee2e2; color: #991b1b; padding: 0.1rem 0.4rem; border-radius: 0.25rem; }
+    </style>
+</head>
+<body class="pb-10">
+    <div id="save-status"><div class="dot"></div> <span>กำลังบันทึก...</span></div>
+
+    <!-- Login Screen -->
+    <div id="login-screen">
+        <div class="glass-panel p-10 max-w-sm w-full text-center space-y-6">
+            <div class="w-20 h-20 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-blue-200">
+                <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">TeacherGPF 2568</h1>
+                <p class="text-gray-500 text-sm mt-1">โปรแกรมคำนวณบำนาญและเงิน กบข. (ฉบับสมบูรณ์)</p>
+            </div>
+            <div id="g_id_signin"></div>
+            <p class="text-[10px] text-gray-400">เข้าสู่ระบบด้วย Gmail เพื่อบันทึกและโหลดข้อมูลอัตโนมัติ</p>
+        </div>
+    </div>
+
+    <!-- Registration & Consent Modal -->
+    <div id="registration-modal" class="modal">
+        <div class="modal-content text-left">
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">ลงทะเบียนครั้งแรก</h2>
+            <p class="text-sm text-gray-500 mb-6">กรุณากรอกข้อมูลเพื่อใช้ในการบันทึกตัวเลขของคุณ</p>
+            
+            <form id="reg-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1 uppercase">ชื่อ</label>
+                    <input type="text" id="reg-fname" required class="w-full" placeholder="ระบุชื่อจริง">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1 uppercase">นามสกุล</label>
+                    <input type="text" id="reg-lname" required class="w-full" placeholder="ระบุนามสกุล">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 mb-1 uppercase">เบอร์โทรศัพท์</label>
+                    <input type="tel" id="reg-phone" required class="w-full" placeholder="08x-xxx-xxxx">
+                </div>
+                
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 mt-6">
+                    <div class="flex items-start">
+                        <input type="checkbox" id="reg-consent" required class="mt-1 mr-3 w-4 h-4 text-blue-600 rounded">
+                        <label for="reg-consent" class="text-[11px] text-blue-900 leading-relaxed">
+                            ข้าพเจ้าอนุญาตให้ระบบเก็บข้อมูลและวิเคราะห์เพื่อส่งแนะนำข่าวสารต่างๆ ทาง Email หรือ เบอร์โทรศัพท์ ตามนโยบายข้อมูล
+                        </label>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn-primary mt-6">ตกลงและเริ่มใช้งาน</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-content" class="hidden">
+        <div class="max-w-md mx-auto p-4">
+            <!-- Header with Profile -->
+            <header class="flex justify-between items-center my-6">
+                <div>
+                    <h1 class="text-xl font-bold text-blue-800">TeacherGPF 2568</h1>
+                    <p class="text-[10px] text-gray-500">โรงเรียนบ้านชายทะเลโคกขาม มิตรภาพที่ 95</p>
+                </div>
+                <div id="user-profile" class="profile-header">
+                    <img id="user-photo" src="" class="profile-img" alt="Profile">
+                    <span id="user-name" class="text-xs font-bold text-gray-700">Loading...</span>
+                </div>
+            </header>
+
+        <!-- Input Form -->
+        <div class="card p-5 mb-6 shadow-sm border border-blue-100">
+            <h2 class="font-bold text-gray-700 mb-3 border-b pb-1 text-sm flex items-center">
+                <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span> ส่วนที่ ๑: ข้อมูลพื้นฐาน
+            </h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">วัน/เดือน/ปี พ.ศ. เกิด</label>
+                    <div class="date-grid">
+                        <select id="birthD"></select>
+                        <select id="birthM"></select>
+                        <select id="birthY"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">วัน/เดือน/ปี พ.ศ. บรรจุรับราชการ</label>
+                    <div class="date-grid">
+                        <select id="startD"></select>
+                        <select id="startM"></select>
+                        <select id="startY"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">วิทยฐานะปัจจุบัน</label>
+                    <select id="rank" class="w-full">
+                        <option value="0">ครูผู้ช่วย (ไหลถึง คศ.1)</option>
+                        <option value="1">ครู คศ.1 (ไหลถึง คศ.2)</option>
+                        <option value="2">ครู คศ.2 (ไหลถึง คศ.3)</option>
+                        <option value="3" selected>ครู คศ.3 (ไหลถึง คศ.4)</option>
+                        <option value="4">ครู คศ.4 (เชี่ยวชาญ)</option>
+                        <option value="5">ครู คศ.5 (เชี่ยวชาญพิเศษ)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">เงินเดือนปัจจุบัน (บาท)</label>
+                    <input type="number" id="currentSalary" class="w-full" value="50070">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">เปอร์เซ็นต์การขึ้น (ต่อรอบ 3%)</label>
+                    <input type="number" id="percentRate" step="0.1" class="w-full" value="3.0">
+                </div>
+
+                <!-- GPF Input Section -->
+                <h2 class="font-bold text-gray-700 mt-6 border-b pb-1 text-sm flex items-center">
+                    <span class="w-2 h-2 bg-purple-500 rounded-full mr-2"></span> ส่วนที่ ๒: ข้อมูล กบข.
+                </h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">ยอดเงิน กบข. รวมปัจจุบัน (บาท)</label>
+                        <input type="number" id="gpfCurrent" value="617145" class="w-full">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-gray-600 mb-1">ผลตอบแทนเฉลี่ย (%/ปี)</label>
+                            <input type="number" id="gpfInterest" step="0.1" value="3.5" class="w-full">
+                        </div>
+                        <div class="flex flex-col justify-end items-end">
+                             <span id="gpfTotalBadge" class="bg-blue-700 text-white px-2 py-1 rounded text-xs font-bold mb-1 shadow-sm">สะสมรวม 11%</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                        <label class="block text-xs font-bold text-blue-900 mb-3 uppercase tracking-wider">เปอร์เซ็นต์สะสมของสมาชิก (3% - 30%)</label>
+                        
+                        <div class="slider-container mb-1">
+                            <div class="slider-track-bg">
+                                <div class="mandatory-part"></div>
+                                <div class="optional-part"></div>
+                            </div>
+                            <input type="range" id="gpfMemberTotalPercent" min="3" max="30" step="1" value="11" oninput="updateGpfTotalDisplay()">
+                        </div>
+                        
+                        <div class="flex justify-between text-[10px] text-gray-600 font-bold px-1 mb-4">
+                            <div class="flex items-center"><div class="w-2 h-2 bg-gray-900 mr-1 rounded-sm"></div> บังคับ 3%</div>
+                            <div class="flex items-center"><div class="w-2 h-2 bg-blue-500 mr-1 rounded-sm"></div> ออมเพิ่ม (สูงสุด 27%)</div>
+                        </div>
+                        
+                        <div id="gpfInputTotalHint" class="text-xs text-center text-blue-900 font-bold bg-white py-2 rounded-lg border border-blue-200 shadow-sm">
+                            3% (บังคับ) + 8% (ออมเพิ่ม) = สะสมรวม 11%
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="calculate()" class="btn-primary mt-6 shadow-lg shadow-blue-200 transition-all hover:scale-[1.01]">
+                    เริ่มคำนวณแผนเกษียณ
+                </button>
+            </div>
+        </div>
+
+        <!-- Summary Results -->
+        <div id="summaryResult" class="hidden space-y-4">
+            <!-- Age Stats Card -->
+            <div class="card p-5 border-l-4 border-blue-500">
+                <h2 class="section-title text-blue-800">ข้อมูลอายุราชการ</h2>
+                <div class="grid grid-cols-1 gap-3">
+                    <div>
+                        <p class="stat-label">อายุราชการปัจจุบัน (ณ วันนี้)</p>
+                        <p id="serviceYearsDetail" class="stat-value text-lg">-</p>
+                    </div>
+                    <div>
+                        <p class="stat-label text-indigo-700 font-bold">อายุราชการคงเหลือ (เวลาที่เหลือก่อนเกษียณ)</p>
+                        <p id="remainingServiceYears" class="stat-value text-lg text-indigo-800">-</p>
+                    </div>
+                    <div>
+                        <p class="stat-label">อายุราชการรวม (เมื่อเกษียณ 30 ก.ย.)</p>
+                        <p id="totalServiceDetail" class="stat-value text-lg">-</p>
+                    </div>
+                    <div>
+                        <p class="stat-label">วันเกษียณอายุ</p>
+                        <p id="retirementDate" class="stat-value text-red-600">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Combined Pension Card -->
+            <div class="card p-5 border-l-4 border-red-500 bg-red-50 shadow-sm">
+                <h2 class="section-title text-red-800">บำนาญกบข.+บำนาญรัฐ (บาท/เดือน)</h2>
+                <div class="space-y-2">
+                    <p class="stat-label">ประมาณการรายได้รวมต่อเดือนหลังเกษียณ</p>
+                    <p id="combinedPensionTotal" class="stat-value text-3xl text-red-900">-</p>
+                    <p class="text-[10px] text-red-600 italic">* คำนวณจาก บำนาญ กบข. + บำนาญรัฐสูตรใหม่ พรบ. 2566</p>
+                </div>
+            </div>
+
+            <!-- GPF Result Card -->
+            <div class="card p-5 border-l-4 border-purple-500 bg-purple-50">
+                <h2 class="section-title text-purple-800">เงิน กบข. ประมาณการ ณ วันเกษียณ</h2>
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="stat-label">ยอดรวมประมาณการเมื่ออายุ 60 ปี</p>
+                            <p id="gpfFinalTotal" class="stat-value text-2xl text-purple-900">-</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-purple-100 p-3 rounded-lg border border-purple-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-sm font-bold text-purple-800">เงิน กบข. บำนาญรายเดือน (บาท)</p>
+                            <div class="flex items-center">
+                                <span class="text-[10px] text-gray-500 mr-1">อายุไข:</span>
+                                <input type="number" id="lifespanGPF" value="80" oninput="syncLifespan(this)" class="w-14 p-1 text-center font-bold text-purple-800 border-purple-300 rounded bg-white">
+                                <span class="text-[10px] text-gray-500 ml-1">ปี</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <p class="text-[11px] text-purple-600" id="gpfLumpSumLabel">นำเงินก้อนมาเฉลี่ยใช้รายเดือน</p>
+                            <p id="gpfMonthlyPension" class="stat-value text-xl text-purple-900">-</p>
+                        </div>
+                        <p class="text-[9px] text-purple-600 mt-1" id="gpfLifespanNote">* คำนวณเฉลี่ยรายเดือนจนถึงอายุ ๘๐ ปี</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2 text-[11px]">
+                        <div class="bg-white p-2 rounded border border-purple-100 flex justify-between items-center">
+                            <div>
+                                <p class="text-gray-500 font-semibold" id="gpfMemberLabel">เงินสะสม 3% + สมทบ 3% + เพิ่ม %</p>
+                                <p class="text-[9px] text-gray-400">๑.๑ เงินสะสม + ๑.๒ สมทบ + ๑.๓ ส่วนเพิ่ม</p>
+                            </div>
+                            <p id="gpfMemberSum" class="font-bold text-purple-800 text-sm">-</p>
+                        </div>
+                        <div class="bg-white p-2 rounded border border-purple-100 flex justify-between items-center">
+                            <div>
+                                <p class="text-gray-500 font-semibold">๑.๔ เงินชดเชยของรัฐ 2%</p>
+                                <p class="text-[9px] text-gray-400">ได้รับเฉพาะกรณีเลือกรับบำนาญเท่านั้น</p>
+                            </div>
+                            <p id="gpfCompensateSum" class="font-bold text-purple-800 text-sm">-</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Retirement Options Card -->
+            <div class="card p-5 border-l-4 border-green-600 bg-white shadow-sm">
+                <h2 class="section-title text-green-800">เงินของรัฐ (ไม่รวม กบข.)</h2>
+                
+                <div class="mb-6">
+                    <h3 class="font-bold text-green-700 mb-2 flex items-center">
+                        <span class="mr-2 text-lg">๑.</span> ประมาณการกรณีเลือกรับบำนาญ
+                    </h3>
+                    <div class="pl-4 space-y-2">
+                        <div class="flex justify-between border-b border-green-50 pb-1">
+                            <p class="text-sm text-gray-600">๑.๑ เงินเดือนเฉลี่ย 60 เดือนสุดท้าย</p>
+                            <p id="avgSalary60" class="font-bold text-green-800">-</p>
+                        </div>
+                        <div class="flex justify-between border-b border-green-50 pb-1">
+                            <p class="text-sm text-gray-600">๑.๒ เงินรายเดือนหลังเกษียณ (70%)</p>
+                            <p id="pension70" class="font-bold text-green-800">-</p>
+                        </div>
+                        <div class="flex justify-between bg-green-50 p-2 rounded border border-green-100">
+                            <p class="text-sm font-bold text-green-800">๑.๓ บำนาญสูตรใหม่ พรบ. 2566 (หาร 50)</p>
+                            <p id="pensionNewLaw" class="font-bold text-green-900">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-blue-700 mb-2 flex items-center">
+                        <span class="mr-2 text-lg">๒.</span> ประมาณการกรณีเลือกรับบำเน็จ
+                    </h3>
+                    <div class="pl-4 space-y-3">
+                        <div class="flex justify-between border-b border-blue-50 pb-1">
+                            <p class="text-sm text-gray-600">๒.๑ บำเน็จที่ได้รับ (ครั้งเดียว)</p>
+                            <p id="lumpSumResult" class="font-bold text-blue-900">-</p>
+                        </div>
+                        
+                        <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <p class="text-sm font-bold text-blue-800">๒.๒ เงินเดือนเฉลี่ยกรณีรับบำเน็จ</p>
+                                <div class="flex items-center">
+                                    <span class="text-[10px] text-gray-500 mr-1">อายุไข:</span>
+                                    <input type="number" id="lifespanLump" value="80" oninput="syncLifespan(this)" class="w-14 p-1 text-center font-bold text-blue-800 border-blue-300 rounded bg-white">
+                                    <span class="text-[10px] text-gray-500 ml-1">ปี</span>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <p class="text-[11px] text-blue-600" id="lumpSumLabel">นำเงินก้อนมาเฉลี่ยใช้รายเดือน</p>
+                                <p id="lumpSumMonthlyAvg" class="font-bold text-lg text-blue-900">-</p>
+                            </div>
+                            <p class="text-[10px] text-blue-400 mt-1 italic text-right" id="lifespanNote">* คำนวณจากระยะเวลาที่เหลือหลังอายุ ๖๐</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Projection -->
+            <div id="projectionResult">
+                <h3 class="font-bold mb-3 px-1 text-gray-700">ตารางประมาณการเงินเดือนรายรอบ</h3>
+                <div class="card overflow-hidden shadow-sm">
+                    <div class="table-container">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr>
+                                    <th>รอบ/ปี</th>
+                                    <th>เงินเดือนเดิม</th>
+                                    <th>เพิ่ม</th>
+                                    <th>รวมรายได้*</th>
+                                </tr>
+                            </thead>
+                            <tbody id="projectionBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const MONTHS_TH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤศภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+        const RANKS_DATA = [
+            { name: "ครูผู้ช่วย", min: 18220, max: 24750, slideCeiling: 34310, allowance: 0, compensation: 0, calcBases: [{range: [15050, 19900], base: 17480}, {range: [19910, 24750], base: 22330}] },
+            { name: "ครู คศ.1", min: 15440, max: 34310, slideCeiling: 41620, allowance: 0, compensation: 0, calcBases: [{range: [15440, 24880], base: 22780}, {range: [24890, 34310], base: 29600}] },
+            { name: "ครู คศ.2", min: 16190, max: 41620, slideCeiling: 58390, allowance: 3500, compensation: 0, calcBases: [{range: [16190, 30200], base: 30200}, {range: [30210, 41620], base: 35270}] },
+            { name: "ครู คศ.3", min: 18860, max: 58390, slideCeiling: 69040, allowance: 5600, compensation: 5600, calcBases: [{range: [19860, 40270], base: 37200}, {range: [40280, 58390], base: 49330}] },
+            { name: "ครู คศ.4", min: 24400, max: 69040, slideCeiling: 76800, allowance: 9900, compensation: 9900, calcBases: [{range: [24400, 50320], base: 50320}, {range: [50330, 69040], base: 59630}] },
+            { name: "ครู คศ.5", min: 29980, max: 76800, slideCeiling: 76800, allowance: 13000, compensation: 13000, calcBases: [{range: [29980, 60830], base: 60830}, {range: [60840, 76800], base: 68560}] }
+        ];
+
+        function initApp() {
+            initDateDropdowns();
+            updateGpfTotalDisplay();
+        }
+        
+        // --- CONFIGURATION ---
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbym7uZJh8b3H4Y8M6079tsj4PmovFj7upg9rJO2M7M03-JRR_qwkR9mpN5tTFWAQxzQVw/exec"; 
+        const GOOGLE_CLIENT_ID = "579741201735-rlqm1mhpb7er0likj8dnlm9i5mictuke.apps.googleusercontent.com";
+        // ---------------------
+
+        let currentUser = null;
+        let autoSaveTimer = null;
+
+        /**
+         * Initialize Google Identity Services Programmatically
+         */
+        window.onload = function () {
+            console.log("Page Loaded. Initializing Google Login...");
+            google.accounts.id.initialize({
+                client_id: GOOGLE_CLIENT_ID,
+                callback: handleCredentialResponse,
+                auto_select: false,
+                cancel_on_tap_outside: true
+            });
+            google.accounts.id.renderButton(
+                document.getElementById("g_id_signin"),
+                { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with" }
+            );
+            console.log("Login Button Rendered.");
+        };
+
+        /**
+         * Unified function to call GAS via fetch()
+         */
+        async function callGAS(action, email, data) {
+            console.log(`Calling GAS: Action=${action}, Email=${email}`);
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action, email, data })
+                });
+                
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const res = await response.json();
+                console.log("GAS Response Received:", res);
+                return res;
+            } catch (err) {
+                console.error("GAS Call Error:", err);
+                throw err;
+            }
+        }
+
+        /**
+         * Google Identity Services Callback
+         */
+        async function handleCredentialResponse(response) {
+            console.log("Google Login Successful. Token received.");
+            try {
+                const payload = parseJwt(response.credential);
+                console.log("JWT Payload Parsed:", payload.email);
+                
+                currentUser = {
+                    email: payload.email,
+                    name: payload.name,
+                    picture: payload.picture
+                };
+                
+                document.getElementById('user-photo').src = currentUser.picture;
+                document.getElementById('user-name').innerText = currentUser.name;
+                
+                showLoading(true, "กำลังตรวจสอบข้อมูล...");
+                const res = await callGAS('checkUser', currentUser.email);
+                onUserStatusChecked(res);
+            } catch (err) {
+                console.error("Login Callback Error:", err);
+                handleError(err);
+            }
+        }
+
+        function parseJwt(token) {
+            var base64Url = token.split('.')[1];
+            var base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            var jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join(''));
+            return JSON.parse(jsonPayload);
+        }
+
+        function onUserStatusChecked(response) {
+            showLoading(false);
+            if (response.status === 'exists') {
+                loadUserData(response.data);
+                showApp();
+            } else {
+                showRegistration();
+            }
+        }
+
+        function showRegistration() {
+            document.getElementById('registration-modal').style.display = 'flex';
+        }
+
+        // Handle Registration Form
+        document.getElementById('reg-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const userData = {
+                Email: currentUser.email,
+                FirstName: document.getElementById('reg-fname').value,
+                LastName: document.getElementById('reg-lname').value,
+                Phone: document.getElementById('reg-phone').value,
+                PhotoURL: currentUser.picture,
+                Consent: document.getElementById('reg-consent').checked,
+                BirthDate: getThaiDateShort(getThaiDateFromSelect('birth')),
+                StartDate: getThaiDateShort(getThaiDateFromSelect('start')),
+                Rank: document.getElementById('rank').value,
+                Salary: document.getElementById('currentSalary').value,
+                GpfCurrent: document.getElementById('gpfCurrent').value,
+                GpfInterest: document.getElementById('gpfInterest').value,
+                GpfPercent: document.getElementById('gpfMemberTotalPercent').value
+            };
+            
+            showLoading(true, "กำลังบันทึกข้อมูลเบื้องต้น...");
+            try {
+                await callGAS('registerUser', null, userData);
+                showLoading(false);
+                document.getElementById('registration-modal').style.display = 'none';
+                showApp();
+            } catch (err) {
+                handleError(err);
+            }
+        };
+
+        function showApp() {
+            document.getElementById('login-screen').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-content').classList.remove('hidden');
+                initApp();
+                calculate();
+                setupAutoSave();
+            }, 500);
+        }
+
+        function loadUserData(data) {
+            if (!data) return;
+            // Map Sheet data to UI fields
+            // BirthDate and StartDate need logic to populate the selects back
+            // For simplicity in this demo, we assume the user might need to re-select if format differs, 
+            // but we'll try to sync basic fields first.
+            if (data.Rank !== undefined) document.getElementById('rank').value = data.Rank;
+            if (data.Salary) document.getElementById('currentSalary').value = data.Salary;
+            if (data.GpfCurrent) document.getElementById('gpfCurrent').value = data.GpfCurrent;
+            if (data.GpfInterest) document.getElementById('gpfInterest').value = data.GpfInterest;
+            if (data.GpfPercent) {
+                document.getElementById('gpfMemberTotalPercent').value = data.GpfPercent;
+                updateGpfTotalDisplay();
+            }
+            // Add more field sync as needed
+        }
+
+        function setupAutoSave() {
+            const inputs = document.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('change', triggerAutoSave);
+                if (input.type === 'number' || input.type === 'range') {
+                    input.addEventListener('input', triggerAutoSave);
+                }
+            });
+        }
+
+        function triggerAutoSave() {
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            showSaveStatus(true);
+            autoSaveTimer = setTimeout(() => {
+                saveDataToGAS();
+            }, 2000); // Save after 2 seconds of idleness
+        }
+
+        async function saveDataToGAS() {
+            const updates = {
+                Rank: document.getElementById('rank').value,
+                Salary: document.getElementById('currentSalary').value,
+                GpfCurrent: document.getElementById('gpfCurrent').value,
+                GpfInterest: document.getElementById('gpfInterest').value,
+                GpfPercent: document.getElementById('gpfMemberTotalPercent').value,
+                BirthDate: getThaiDateShort(getThaiDateFromSelect('birth')),
+                StartDate: getThaiDateShort(getThaiDateFromSelect('start'))
+            };
+            
+            try {
+                await callGAS('updateUserData', currentUser.email, updates);
+                showSaveStatus(false);
+            } catch (err) {
+                console.error("Auto-save failed", err);
+            }
+        }
+
+        function showSaveStatus(show) {
+            const el = document.getElementById('save-status');
+            el.style.opacity = show ? '1' : '0';
+        }
+
+        function showLoading(show, text = "กำลังโหลด...") {
+            // Simplified loading feedback
+            if (show) console.log(text);
+        }
+
+        function handleError(err) {
+            alert("เกิดข้อผิดพลาด: " + err.message);
+            showLoading(false);
+        }
+
+        function updateGpfTotalDisplay() {
+            const totalPercent = parseInt(document.getElementById('gpfMemberTotalPercent').value);
+            const addPercent = totalPercent - 3;
+            
+            const hintEl = document.getElementById('gpfInputTotalHint');
+            const badgeEl = document.getElementById('gpfTotalBadge');
+            
+            if (hintEl) {
+                hintEl.innerText = `3% (บังคับ) + ${addPercent}% (ออมเพิ่ม) = สะสมรวม ${totalPercent}%`;
+            }
+            if (badgeEl) {
+                badgeEl.innerText = `สะสมรวม ${totalPercent}%`;
+            }
+        }
+
+        function initDateDropdowns() {
+            const currentYearBE = new Date().getFullYear() + 543;
+            const populate = (dId, mId, yId, startY, endY, defaultD, defaultM, defaultY) => {
+                const dSelect = document.getElementById(dId);
+                const mSelect = document.getElementById(mId);
+                const ySelect = document.getElementById(yId);
+                if (!dSelect || !mSelect || !ySelect) return;
+                for(let i=1; i<=31; i++) dSelect.options.add(new Option(i, i));
+                MONTHS_TH.forEach((m, idx) => mSelect.options.add(new Option(m, idx)));
+                for(let i=startY; i<=endY; i++) ySelect.options.add(new Option(i, i));
+                dSelect.value = defaultD; mSelect.value = defaultM; ySelect.value = defaultY;
+            };
+            // 17 ส.ค. 2526
+            populate('birthD', 'birthM', 'birthY', currentYearBE - 80, currentYearBE - 18, 17, 7, 2526);
+            // 23 ก.ค. 2552
+            populate('startD', 'startM', 'startY', currentYearBE - 45, currentYearBE + 2, 23, 6, 2552);
+        }
+
+        function getThaiDateFromSelect(prefix) {
+            const d = parseInt(document.getElementById(prefix + 'D').value);
+            const m = parseInt(document.getElementById(prefix + 'M').value);
+            const yBE = parseInt(document.getElementById(prefix + 'Y').value);
+            return new Date(yBE - 543, m, d);
+        }
+
+        function getDateDifference(startDate, endDate) {
+            let years = endDate.getFullYear() - startDate.getFullYear();
+            let months = endDate.getMonth() - startDate.getMonth();
+            let days = endDate.getDate() - startDate.getDate();
+            if (days < 0) {
+                months--;
+                const lastMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 0).getDate();
+                days += lastMonth;
+            }
+            if (months < 0) { years--; months += 12; }
+            return { years, months, days, text: `${years} ปี ${months} เดือน ${days} วัน` };
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+        }
+
+        function getThaiDateShort(date) {
+            const mShort = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+            return `${date.getDate()} ${mShort[date.getMonth()]} ${date.getFullYear() + 543}`;
+        }
+
+        function setTxt(id, val) {
+            const el = document.getElementById(id);
+            if (el) el.innerText = val;
+        }
+
+        function syncLifespan(el) {
+            const val = el.value;
+            const targetId = el.id === 'lifespanGPF' ? 'lifespanLump' : 'lifespanGPF';
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) targetEl.value = val;
+            calculate();
+        }
+
+        function calculate() {
+            const birthDate = getThaiDateFromSelect('birth');
+            const startDate = getThaiDateFromSelect('start');
+            const salaryInput = parseFloat(document.getElementById('currentSalary').value);
+            const percentRate = parseFloat(document.getElementById('percentRate').value) / 100;
+            const currentRankIdx = parseInt(document.getElementById('rank').value);
+            
+            const gpfInitBalance = parseFloat(document.getElementById('gpfCurrent').value) || 0;
+            const gpfReturnRate = parseFloat(document.getElementById('gpfInterest').value) / 100;
+            const totalMemberPercent = parseInt(document.getElementById('gpfMemberTotalPercent').value);
+            const gpfAddRateDecimal = totalMemberPercent / 100; // total member% (3+extra)
+            
+            const lifespan = parseInt(document.getElementById('lifespanGPF').value) || 60;
+
+            if (isNaN(salaryInput)) return;
+
+            let retireYear = birthDate.getFullYear() + 60;
+            if (birthDate.getMonth() > 8 || (birthDate.getMonth() === 8 && birthDate.getDate() > 1)) retireYear += 1;
+            const retirementDate = new Date(retireYear, 8, 30); 
+
+            const today = new Date();
+            const currentDiff = getDateDifference(startDate, today);
+            const totalDiff = getDateDifference(startDate, retirementDate);
+            const remainingDiff = getDateDifference(today, retirementDate);
+
+            setTxt('serviceYearsDetail', currentDiff.text);
+            setTxt('totalServiceDetail', totalDiff.text);
+            setTxt('remainingServiceYears', remainingDiff.text);
+            setTxt('retirementDate', getThaiDateShort(retirementDate));
+
+            const rankData = RANKS_DATA[currentRankIdx];
+            const absoluteMax = rankData.slideCeiling; 
+            setTxt('ceilingLimit', `${formatCurrency(absoluteMax)} บาท`);
+
+            const projectionBody = document.getElementById('projectionBody');
+            if (projectionBody) projectionBody.innerHTML = '';
+            
+            let currentSalary = salaryInput;
+            let simYear = today.getFullYear();
+            let simMonth = today.getMonth(); 
+            let salaryHistory = []; 
+            
+            let gpfMemberBalance = gpfInitBalance;
+            let gpfCompensateBalance = 0;
+            const monthlyReturn = gpfReturnRate / 12;
+
+            while (simYear < retireYear || (simYear === retireYear && simMonth < 9)) {
+                if (simMonth < 3) simMonth = 3;
+                else if (simMonth < 9) simMonth = 9;
+                else { simYear++; simMonth = 3; }
+
+                if (simYear > retireYear || (simYear === retireYear && simMonth > 9)) break;
+
+                let increase = 0;
+                if (currentSalary < absoluteMax) {
+                    let calcBaseValue = 0;
+                    for (let b of rankData.calcBases) {
+                        if (currentSalary >= b.range[0] && currentSalary <= b.range[1]) {
+                            calcBaseValue = b.base; break;
+                        }
+                    }
+                    if (calcBaseValue === 0) calcBaseValue = rankData.calcBases[rankData.calcBases.length - 1].base;
+                    increase = calcBaseValue * percentRate;
+                    if (currentSalary + increase > absoluteMax) increase = absoluteMax - currentSalary;
+                }
+
+                salaryHistory.push(currentSalary + increase);
+
+                // GPF calculation
+                const memberMonthlyTotal = (currentSalary + increase) * gpfAddRateDecimal; // (3+extra)%
+                const govtMatchMonthly = (currentSalary + increase) * 0.03; // Govt match 3%
+                const govtCompMonthly = (currentSalary + increase) * 0.02; // Govt compensate 2%
+
+                for (let i = 0; i < 6; i++) {
+                    // Accumulate member + govt match into member balance
+                    gpfMemberBalance = (gpfMemberBalance * (1 + monthlyReturn)) + memberMonthlyTotal + govtMatchMonthly;
+                    // Separate compensation
+                    gpfCompensateBalance = (gpfCompensateBalance * (1 + monthlyReturn)) + govtCompMonthly;
+                }
+
+                const oldSalary = currentSalary;
+                currentSalary += increase;
+                const totalIncome = currentSalary + rankData.allowance + rankData.compensation;
+                
+                if (projectionBody) {
+                    const row = document.createElement('tr');
+                    if (simYear === retireYear) row.classList.add('highlight');
+                    row.innerHTML = `
+                        <td class="text-xs font-semibold">1 ${simMonth === 3 ? 'เม.ย.' : 'ต.ค.'} ${simYear + 543}</td>
+                        <td>${formatCurrency(oldSalary).split('.')[0]}</td>
+                        <td class="text-blue-600">+${Math.floor(increase)}</td>
+                        <td class="font-bold text-blue-900">${formatCurrency(totalIncome).split('.')[0]}</td>
+                    `;
+                    projectionBody.appendChild(row);
+                }
+            }
+
+            // GPF Summary Update
+            const gpfTotalFinal = gpfMemberBalance + gpfCompensateBalance;
+            setTxt('gpfFinalTotal', `${formatCurrency(gpfTotalFinal)} บาท`);
+            setTxt('gpfMemberSum', formatCurrency(gpfMemberBalance));
+            setTxt('gpfCompensateSum', formatCurrency(gpfCompensateBalance));
+            setTxt('gpfMemberLabel', `สมาชิกสะสมรวม ${totalMemberPercent}% + รัฐสมทบ 3%`);
+
+            const monthsLeft = (lifespan - 60) * 12;
+            let gpfMonthlyAvg = 0;
+            if (lifespan <= 60) {
+                gpfMonthlyAvg = gpfTotalFinal;
+                setTxt('gpfMonthlyPension', formatCurrency(gpfTotalFinal));
+                setTxt('gpfLumpSumLabel', "ได้รับเงิน กบข. ทั้งหมดทันที");
+                setTxt('gpfLifespanNote', `* กรณีอายุไข ๖๐ ปี จะได้รับเงิน กบข. ทั้งหมดทันที`);
+            } else {
+                gpfMonthlyAvg = gpfTotalFinal / monthsLeft;
+                setTxt('gpfMonthlyPension', `${formatCurrency(gpfMonthlyAvg)} บาท`);
+                setTxt('gpfLumpSumLabel', "นำเงินก้อนมาเฉลี่ยใช้รายเดือน");
+                setTxt('gpfLifespanNote', `* คำนวณเฉลี่ยรายเดือนจนถึงอายุ ${lifespan} ปี (${monthsLeft} เดือน)`);
+            }
+
+            let adjServiceYears = totalDiff.years;
+            if (totalDiff.months >= 6) adjServiceYears += 1;
+
+            const last10Rounds = salaryHistory.slice(-10);
+            let totalLast60Months = 0;
+            last10Rounds.forEach(s => totalLast60Months += (s * 6));
+            const avgSalary60 = salaryHistory.length > 0 ? totalLast60Months / 60 : salaryInput;
+            const pension70 = (avgSalary60 * 70) / 100;
+
+            let pensionNewLaw = (avgSalary60 * adjServiceYears) / 50;
+            if (pensionNewLaw > pension70) pensionNewLaw = pension70;
+
+            setTxt('avgSalary60', `${formatCurrency(avgSalary60)} บาท`);
+            setTxt('pension70', `${formatCurrency(pension70)} บาท`);
+            setTxt('pensionNewLaw', `${formatCurrency(pensionNewLaw)} บาท`);
+
+            const combinedPension = gpfMonthlyAvg + pensionNewLaw;
+            setTxt('combinedPensionTotal', `${formatCurrency(combinedPension)} บาท`);
+
+            const finalSalary = salaryHistory.length > 0 ? salaryHistory[salaryHistory.length - 1] : salaryInput;
+            const lumpSumValue = finalSalary * adjServiceYears;
+            setTxt('lumpSumResult', `${formatCurrency(lumpSumValue)} บาท`);
+
+            if (lifespan <= 60) {
+                setTxt('lumpSumMonthlyAvg', formatCurrency(lumpSumValue));
+                setTxt('lumpSumLabel', "ได้รับเงินก้อนทั้งหมดทันที");
+                setTxt('lifespanNote', `* กรณีอายุไข ๖๐ ปี จะได้รับเงินบำเน็จเต็มจำนวนทันที`);
+            } else {
+                setTxt('lumpSumMonthlyAvg', `${formatCurrency(lumpSumValue / monthsLeft)} บาท`);
+                setTxt('lumpSumLabel', "นำเงินก้อนมาเฉลี่ยใช้รายเดือน");
+                setTxt('lifespanNote', `* คำนวณจากระยะเวลา ${monthsLeft} เดือน`);
+            }
+
+            const sumRes = document.getElementById('summaryResult');
+            if (sumRes) {
+                sumRes.classList.remove('hidden');
+                sumRes.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+    </script>
+</body>
+</html>
